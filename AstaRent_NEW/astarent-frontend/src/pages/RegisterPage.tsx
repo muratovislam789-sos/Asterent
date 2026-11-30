@@ -6,7 +6,7 @@ import { useAuthStore } from '@/store/authStore'
 export default function RegisterPage() {
   const navigate = useNavigate()
   const { register, isLoading } = useAuthStore()
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'tenant' as 'tenant' | 'landlord' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', role: 'tenant' as 'tenant' | 'landlord' })
   const [showPass, setShowPass] = useState(false)
   const [error, setError] = useState('')
 
@@ -17,7 +17,7 @@ export default function RegisterPage() {
     e.preventDefault()
     setError('')
     try {
-      await register(form.name, form.email, form.password, form.role)
+      await register(form.name, form.email, form.password, form.role, form.phone)
       navigate('/')
     } catch (err: any) {
       setError(err?.response?.data?.error || 'Ошибка регистрации')
@@ -46,6 +46,11 @@ export default function RegisterPage() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
               <input type="email" value={form.email} onChange={set('email')} placeholder="your@email.com" required className="input-default" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Телефон</label>
+              <input type="tel" value={form.phone} onChange={set('phone')} placeholder="+7 700 123 45 67" required className="input-default" />
+              <p className="mt-1 text-xs text-text">Нужен для связи по объявлению.</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Пароль</label>

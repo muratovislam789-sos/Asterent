@@ -230,9 +230,14 @@ export default function ListingDetailPage() {
               </div>
             )}
             {listing.landlord?.phone && (
-              <a href={'tel:' + listing.landlord.phone} className="block mt-4 text-sm text-primary-600 font-medium hover:underline">
-                {listing.landlord.phone}
-              </a>
+              <>
+                <a href={'tel:' + listing.landlord.phone} className="block mt-4 text-sm text-primary-600 font-medium hover:underline">
+                  {listing.landlord.phone}
+                </a>
+                <a target="_blank" rel="noreferrer" href={'https://wa.me/' + listing.landlord.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent('Здравствуйте! Пишу по объявлению: ' + listing.title)} className="btn-primary mt-3 w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700">
+                  Написать в WhatsApp
+                </a>
+              </>
             )}
           </div>
         </div>

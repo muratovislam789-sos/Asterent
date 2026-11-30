@@ -85,9 +85,9 @@ export const listingRepository = {
   async create(landlordId: string, data: any, photos: string[]) {
     const amenities = typeof data.amenities === 'string' ? JSON.parse(data.amenities) : data.amenities
     const { rows } = await pool.query(
-      `INSERT INTO listings (title, description, price, district, address, rooms, floor, total_floors, area, amenities, photos, landlord_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [data.title, data.description, Number(data.price), data.district, data.address, data.rooms, Number(data.floor), Number(data.totalFloors), Number(data.area), JSON.stringify(amenities), photos, landlordId]
+      `INSERT INTO listings (title, description, price, district, address, rooms, floor, total_floors, area, amenities, photos, landlord_id, latitude, longitude)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+      [data.title, data.description, Number(data.price), data.district, data.address, data.rooms, Number(data.floor), Number(data.totalFloors), Number(data.area), JSON.stringify(amenities), photos, landlordId, data.latitude === '' || data.latitude == null ? null : Number(data.latitude), data.longitude === '' || data.longitude == null ? null : Number(data.longitude)]
     )
     return rows[0]
   },
@@ -95,9 +95,16 @@ export const listingRepository = {
   async update(id: string, data: any, newPhotos?: string[]) {
     const amenities = data.amenities ? (typeof data.amenities === 'string' ? JSON.parse(data.amenities) : data.amenities) : undefined
     const photos = newPhotos && newPhotos.length > 0 ? newPhotos : undefined
+    const values: any[] = [data.title, data.description, Number(data.price), data.district, data.address, data.rooms, Number(data.floor), Number(data.totalFloors), Number(data.area)]
+    const sets = ['title=$1', 'description=$2', 'price=$3', 'district=$4', 'address=$5', 'rooms=$6', 'floor=$7', 'total_floors=$8', 'area=$9']
+    if (amenities) { values.push(JSON.stringify(amenities)); sets.push(`amenities=$${values.length}`) }
+    if (photos) { values.push(photos); sets.push(`photos=$${values.length}`) }
+    if (data.latitude !== undefined) { values.push(data.latitude === '' ? null : Number(data.latitude)); sets.push(`latitude=$${values.length}`) }
+    if (data.longitude !== undefined) { values.push(data.longitude === '' ? null : Number(data.longitude)); sets.push(`longitude=$${values.length}`) }
+    values.push(id)
     const { rows } = await pool.query(
-      `UPDATE listings SET title=$1,description=$2,price=$3,district=$4,address=$5,rooms=$6,floor=$7,total_floors=$8,area=$9,${amenities ? 'amenities=$10,' : ''}${photos ? `photos=$${amenities ? '11' : '10'},` : ''}updated_at=NOW() WHERE id=$${amenities && photos ? '12' : amenities || photos ? '11' : '10'} RETURNING *`,
-      [data.title, data.description, Number(data.price), data.district, data.address, data.rooms, Number(data.floor), Number(data.totalFloors), Number(data.area), ...(amenities ? [JSON.stringify(amenities)] : []), ...(photos ? [photos] : []), id]
+      `UPDATE listings SET ${sets.join(', ')}, updated_at=NOW() WHERE id=$${values.length} RETURNING *`,
+      values
     )
     return rows[0]
   },
@@ -131,6 +138,8 @@ function formatListing(row: any) {
   return {
     id: row.id, title: row.title, description: row.description,
     price: Number(row.price), district: row.district, address: row.address,
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
     rooms: row.rooms, floor: Number(row.floor), totalFloors: Number(row.total_floors),
     area: Number(row.area), amenities: row.amenities || {}, photos: row.photos || [],
     viewsCount: Number(row.views_count), isFavorited: row.is_favorited || false,

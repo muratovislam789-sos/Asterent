@@ -15,7 +15,7 @@ export class AppError extends Error {
 export const authService = {
   async register(dto: CreateUserDTO) {
     // Бизнес-правила регистрации
-    if (!dto.name || !dto.email || !dto.password || !dto.role) {
+    if (!dto.name || !dto.email || !dto.password || !dto.phone || !dto.role) {
       throw new AppError('Все поля обязательны')
     }
     if (!['tenant', 'landlord'].includes(dto.role)) {
@@ -30,7 +30,7 @@ export const authService = {
       throw new AppError('Email уже используется', 409)
     }
 
-    const user = await userRepository.create(dto.name, dto.email, dto.password, dto.role)
+    const user = await userRepository.create(dto.name, dto.email, dto.password, dto.role, dto.phone)
     const token = signToken({ userId: user.id, role: user.role })
     const refreshToken = signRefreshToken({ userId: user.id })
     await redisClient.setEx(`refresh:${user.id}`, 7 * 24 * 3600, refreshToken)

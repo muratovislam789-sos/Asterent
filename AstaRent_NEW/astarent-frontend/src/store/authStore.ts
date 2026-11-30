@@ -9,7 +9,7 @@ interface AuthStore {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string, role: 'tenant' | 'landlord') => Promise<void>;
+  register: (name: string, email: string, password: string, role: 'tenant' | 'landlord', phone: string) => Promise<void>;
   logout: () => void;
   updateUser: (user: Partial<User>) => void;
   checkAuth: () => Promise<void>;
@@ -37,10 +37,10 @@ export const useAuthStore = create<AuthStore>()(
         }
       },
 
-      register: async (name, email, password, role) => {
+      register: async (name, email, password, role, phone) => {
         set({ isLoading: true });
         try {
-          const { data } = await authApi.register({ name, email, password, role });
+          const { data } = await authApi.register({ name, email, password, role, phone });
           const { user, token, refreshToken } = data.data;
           localStorage.setItem('token', token);
           localStorage.setItem('refreshToken', refreshToken);

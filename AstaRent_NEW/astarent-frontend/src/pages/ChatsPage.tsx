@@ -18,6 +18,8 @@ export default function ChatsPage() {
   useEffect(() => { if (chatId) openChat(chatId) }, [chatId])
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
+  const messageTemplates = ['Здравствуйте! Объявление ещё актуально?', 'Можно посмотреть сегодня?', 'Подскажите, пожалуйста, условия аренды.']
+
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
@@ -144,18 +146,23 @@ export default function ChatsPage() {
             </div>
 
             {/* Input */}
-            <form onSubmit={handleSend} className="flex items-center gap-3 px-4 py-3 border-t border-border">
-              <input
-                type="text"
-                value={text}
-                onChange={e => setText(e.target.value)}
-                placeholder="Напишите сообщение..."
-                className="flex-1 bg-gray-50 border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary-300 focus:bg-white transition-all"
-              />
-              <button type="submit" disabled={!text.trim()} className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center flex-shrink-0 hover:bg-primary-700 transition-colors disabled:opacity-40">
-                <Send className="w-4 h-4 text-white" />
-              </button>
-            </form>
+            <div className="border-t border-border px-4 py-3">
+              {!text.trim() && <div className="mb-2 flex flex-wrap gap-2">
+                {messageTemplates.map(template => <button key={template} type="button" onClick={() => setText(template)} className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-xs text-primary-700 hover:bg-primary-100">{template}</button>)}
+              </div>}
+              <form onSubmit={handleSend} className="flex items-center gap-3">
+                <input
+                  type="text"
+                  value={text}
+                  onChange={e => setText(e.target.value)}
+                  placeholder="Напишите сообщение..."
+                  className="flex-1 bg-gray-50 border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary-300 focus:bg-white transition-all"
+                />
+                <button type="submit" disabled={!text.trim()} className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center flex-shrink-0 hover:bg-primary-700 transition-colors disabled:opacity-40">
+                  <Send className="w-4 h-4 text-white" />
+                </button>
+              </form>
+            </div>
           </div>
         )}
       </div>

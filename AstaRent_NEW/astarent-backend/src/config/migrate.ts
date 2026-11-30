@@ -40,6 +40,22 @@ const migrate = async () => {
       )
     `)
 
+    await client.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION`)
+    await client.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION`)
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS reviews (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        landlord_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        listing_id UUID REFERENCES listings(id) ON DELETE SET NULL,
+        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+        comment TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE (author_id, landlord_id, listing_id)
+      )
+    `)
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS favorites (
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -76,6 +92,7 @@ const migrate = async () => {
       CREATE INDEX IF NOT EXISTS idx_listings_landlord ON listings(landlord_id);
       CREATE INDEX IF NOT EXISTS idx_listings_district ON listings(district);
       CREATE INDEX IF NOT EXISTS idx_listings_price ON listings(price);
+      CREATE INDEX IF NOT EXISTS idx_reviews_landlord ON reviews(landlord_id);
       CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
     `)

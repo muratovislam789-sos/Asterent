@@ -20,11 +20,11 @@ export const userRepository = {
     return rows[0] || null
   },
 
-  async create(name: string, email: string, password: string, role: string): Promise<User> {
+  async create(name: string, email: string, password: string, role: string, phone: string): Promise<User> {
     const hashed = await bcrypt.hash(password, 12)
     const { rows } = await pool.query(
-      'INSERT INTO users (name, email, password, role) VALUES ($1,$2,$3,$4) RETURNING id, name, email, role, phone, avatar, created_at',
-      [name, email, hashed, role]
+      'INSERT INTO users (name, email, password, role, phone) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, email, role, phone, avatar, created_at',
+      [name, email, hashed, role, phone]
     )
     return rows[0]
   },

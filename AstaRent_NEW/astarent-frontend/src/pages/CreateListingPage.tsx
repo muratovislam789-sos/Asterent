@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Upload, X, Plus } from 'lucide-react'
 import { listingsApi } from '@/api'
+import AstaMap from '@/components/AstaMap'
 
 const DISTRICTS = ['Есиль', 'Алматы', 'Сарыарка', 'Байконур', 'Нура', 'Другой']
 const ROOM_TYPES = [{ v: 'studio', l: 'Студия' }, { v: '1', l: '1 комната' }, { v: '2', l: '2 комнаты' }, { v: '3', l: '3 комнаты' }, { v: '4+', l: '4+' }]
@@ -15,9 +16,11 @@ export default function CreateListingPage() {
   const [error, setError] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([])
+  const [coverIndex, setCoverIndex] = useState(0)
+  const [photoError, setPhotoError] = useState('')
   const [form, setForm] = useState({
     title: '', description: '', price: '', district: 'Есиль', address: '',
-    rooms: 'studio', floor: '1', totalFloors: '9', area: '',
+    rooms: 'studio', floor: '1', totalFloors: '9', area: '', latitude: '', longitude: '',
     amenities: { wifi: false, furniture: false, washer: false, fridge: false, ac: false, balcony: false, parking: false }
   })
 
@@ -25,22 +28,45 @@ export default function CreateListingPage() {
     if (isEdit && id) {
       listingsApi.getById(id).then(r => {
         const l = r.data.data
-        setForm({ title: l.title, description: l.description, price: String(l.price), district: l.district, address: l.address, rooms: l.rooms, floor: String(l.floor), totalFloors: String(l.totalFloors), area: String(l.area), amenities: l.amenities })
+        setForm({ title: l.title, description: l.description, price: String(l.price), district: l.district, address: l.address, rooms: l.rooms, floor: String(l.floor), totalFloors: String(l.totalFloors), area: String(l.area), latitude: l.latitude == null ? '' : String(l.latitude), longitude: l.longitude == null ? '' : String(l.longitude), amenities: l.amenities })
         setPhotoPreviews(l.photos)
       })
     }
   }, [id])
 
-  const handlePhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []).slice(0, 10 - photos.length)
-    const newPhotos = [...photos, ...files]
-    setPhotos(newPhotos)
-    files.forEach(f => { const r = new FileReader(); r.onload = ev => setPhotoPreviews(p => [...p, ev.target?.result as string]); r.readAsDataURL(f) })
+  const handlePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError('')
+    const selected = Array.from(e.target.files || []).slice(0, 10 - photoPreviews.length)
+    for (const file of selected) {
+      if (!file.type.startsWith('image/')) { setPhotoError('Можно загружать только изображения.'); continue }
+      try {
+        const source = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(file) })
+        const image = new Image(); image.src = source
+        await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject })
+        const scale = Math.min(1, 1600 / Math.max(image.width, image.height))
+        const canvas = document.createElement('canvas'); canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale)
+        canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82))
+        if (!blob) throw new Error('Не удалось обработать фото')
+        const optimized = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' })
+        setPhotos(p => [...p, optimized]); setPhotoPreviews(p => [...p, URL.createObjectURL(optimized)])
+      } catch { setPhotoError('Не удалось обработать одно из фото. Выберите файл ещё раз.') }
+    }
+    e.target.value = ''
   }
 
   const removePhoto = (i: number) => {
     setPhotos(p => p.filter((_, idx) => idx !== i))
     setPhotoPreviews(p => p.filter((_, idx) => idx !== i))
+    setCoverIndex(current => current === i ? 0 : current > i ? current - 1 : current)
+  }
+
+  const movePhoto = (index: number, direction: -1 | 1) => {
+    const next = index + direction
+    if (next < 0 || next >= photoPreviews.length) return
+    setPhotoPreviews(items => { const copy = [...items]; [copy[index], copy[next]] = [copy[next], copy[index]]; return copy })
+    if (photos.length === photoPreviews.length) setPhotos(items => { const copy = [...items]; [copy[index], copy[next]] = [copy[next], copy[index]]; return copy })
+    setCoverIndex(current => current === index ? next : current === next ? index : current)
   }
 
   const setField = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -51,6 +77,10 @@ export default function CreateListingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
+    if (!form.latitude || !form.longitude) {
+      setError('Отметьте расположение жилья на карте перед публикацией.')
+      return
+    }
     setLoading(true)
     try {
       const fd = new FormData()
@@ -58,7 +88,10 @@ export default function CreateListingPage() {
         if (k === 'amenities') fd.append(k, JSON.stringify(v))
         else fd.append(k, String(v))
       })
-      photos.forEach(p => fd.append('photos', p))
+      const orderedPhotos = photos.length === photoPreviews.length && photos.length > 0
+        ? [photos[coverIndex], ...photos.filter((_, i) => i !== coverIndex)]
+        : photos
+      orderedPhotos.forEach(p => fd.append('photos', p))
       if (isEdit && id) await listingsApi.update(id, fd)
       else await listingsApi.create(fd)
       navigate('/my-listings')
@@ -77,10 +110,21 @@ export default function CreateListingPage() {
         {/* Photos */}
         <div className="card p-6">
           <h2 className="font-semibold text-gray-900 mb-4">Фотографии <span className="text-text font-normal text-sm">(до 10)</span></h2>
+          <div className="mb-4 rounded-2xl border-2 border-dashed border-primary-200 bg-primary-50/60 p-6 text-center">
+            <Upload className="mx-auto mb-2 h-6 w-6 text-primary-600" />
+            <p className="text-sm font-medium text-gray-800">Перетащите фотографии в область или выберите файлы ниже</p>
+            <p className="mt-1 text-xs text-gray-500">До 10 изображений. Фото автоматически уменьшаются для быстрой загрузки.</p>
+          </div>
+          {photoError && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{photoError}</p>}
           <div className="flex flex-wrap gap-3">
             {photoPreviews.map((src, i) => (
               <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden group">
                 <img src={src} alt="" className="w-full h-full object-cover" />
+                <button type="button" onClick={() => setCoverIndex(i)} className={`absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${coverIndex === i ? 'bg-primary-600 text-white' : 'bg-white/90 text-gray-700'}`}>{coverIndex === i ? 'Обложка' : 'Сделать обложкой'}</button>
+                <div className="absolute top-1 left-1 flex gap-1 opacity-0 group-hover:opacity-100">
+                  <button type="button" aria-label="Переместить влево" onClick={() => movePhoto(i, -1)} className="h-5 w-5 rounded-full bg-white text-gray-800">‹</button>
+                  <button type="button" aria-label="Переместить вправо" onClick={() => movePhoto(i, 1)} className="h-5 w-5 rounded-full bg-white text-gray-800">›</button>
+                </div>
                 <button type="button" onClick={() => removePhoto(i)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <X className="w-3 h-3 text-white" />
                 </button>
@@ -134,6 +178,16 @@ export default function CreateListingPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Адрес *</label>
             <input type="text" value={form.address} onChange={setField('address')} required placeholder="ул. Сыганак, 10/3" className="input-default" />
+          </div>
+          <div>
+            <h3 className="mb-1 text-sm font-medium text-gray-700">Точка на карте *</h3>
+            <p className="mb-3 text-xs text-text">Нажмите на карту в месте дома. Метка появится в выдаче объявлений.</p>
+            <AstaMap
+              point={form.latitude && form.longitude ? { latitude: Number(form.latitude), longitude: Number(form.longitude) } : null}
+              onPick={(latitude, longitude) => setForm(f => ({ ...f, latitude: String(latitude), longitude: String(longitude) }))}
+              height="320px"
+            />
+            {form.latitude && form.longitude && <p className="mt-2 text-xs text-success">Координаты выбраны: {Number(form.latitude).toFixed(5)}, {Number(form.longitude).toFixed(5)}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>

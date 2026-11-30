@@ -22,6 +22,8 @@ export interface Listing {
   floor: number
   totalFloors: number
   area: number
+  latitude?: number | null
+  longitude?: number | null
   amenities: Amenities
   photos: string[]
   landlordId: string
@@ -40,6 +42,8 @@ export interface CreateListingDTO {
   floor: number
   totalFloors: number
   area: number
+  latitude?: number | null
+  longitude?: number | null
   amenities: Amenities
 }
 

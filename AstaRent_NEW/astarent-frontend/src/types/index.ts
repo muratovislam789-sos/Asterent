@@ -30,6 +30,7 @@ export interface RegisterDto {
   name: string;
   email: string;
   password: string;
+  phone: string;
   role: UserRole;
 }
 
@@ -65,6 +66,8 @@ export interface Listing {
   floor: number;
   totalFloors: number;
   area: number;
+  latitude?: number | null;
+  longitude?: number | null;
   amenities: Amenities;
   photos: string[];
   landlord: User;
@@ -105,6 +108,8 @@ export interface CreateListingDto {
   floor: number;
   totalFloors: number;
   area: number;
+  latitude?: number | null;
+  longitude?: number | null;
   amenities: Amenities;
 }
 
