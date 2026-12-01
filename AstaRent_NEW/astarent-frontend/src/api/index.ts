@@ -4,7 +4,7 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 120000,
+  timeout: 15000,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -92,6 +92,23 @@ export const reviewsApi = {
     api.post('/reviews', data),
   delete: (id: string) =>
     api.delete(`/reviews/${id}`),
+};
+
+export const calendarApi = {
+  get: (listingId: string, from: string, to: string) =>
+    api.get(`/listings/${listingId}/calendar`, { params: { from, to } }),
+  hold: (listingId: string, startDate: string, endDate: string) =>
+    api.post(`/listings/${listingId}/calendar/holds`, { startDate, endDate }),
+  confirm: (listingId: string, holdId: string) =>
+    api.post(`/listings/${listingId}/calendar/holds/${holdId}/confirm`),
+  block: (listingId: string, startDate: string, endDate: string) =>
+    api.post(`/listings/${listingId}/calendar/blocks`, { startDate, endDate }),
+  deleteBlock: (listingId: string, entryId: string) =>
+    api.delete(`/listings/${listingId}/calendar/blocks/${entryId}`),
+  importIcs: (listingId: string, ics: string) =>
+    api.post(`/listings/${listingId}/calendar/import`, ics, { headers: { 'Content-Type': 'text/calendar' } }),
+  exportIcs: (listingId: string) =>
+    api.get(`/listings/${listingId}/calendar/export.ics`, { responseType: 'blob' }),
 };
 
 export default api;
