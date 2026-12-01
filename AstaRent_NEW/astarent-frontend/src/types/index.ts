@@ -66,8 +66,6 @@ export interface Listing {
   floor: number;
   totalFloors: number;
   area: number;
-  latitude?: number | null;
-  longitude?: number | null;
   amenities: Amenities;
   photos: string[];
   landlord: User;
@@ -75,6 +73,20 @@ export interface Listing {
   updatedAt: string;
   isFavorited?: boolean;
   viewsCount: number;
+}
+
+export type CalendarEntryKind = 'hold' | 'booking' | 'owner_block' | 'ical';
+
+export interface CalendarEntry {
+  id: string;
+  startDate: string;
+  endDate: string;
+  busy: boolean;
+  kind?: CalendarEntryKind;
+  status?: 'active' | 'confirmed' | 'expired' | 'cancelled';
+  summary?: string | null;
+  holdExpiresAt?: string | null;
+  externalUid?: string | null;
 }
 
 export interface ListingFilters {
@@ -108,8 +120,6 @@ export interface CreateListingDto {
   floor: number;
   totalFloors: number;
   area: number;
-  latitude?: number | null;
-  longitude?: number | null;
   amenities: Amenities;
 }
 
