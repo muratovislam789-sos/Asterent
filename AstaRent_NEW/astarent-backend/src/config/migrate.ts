@@ -40,22 +40,6 @@ const migrate = async () => {
       )
     `)
 
-    await client.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION`)
-    await client.query(`ALTER TABLE listings ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION`)
-
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS reviews (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        landlord_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        listing_id UUID REFERENCES listings(id) ON DELETE SET NULL,
-        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
-        comment TEXT,
-        created_at TIMESTAMP DEFAULT NOW(),
-        UNIQUE (author_id, landlord_id, listing_id)
-      )
-    `)
-
     await client.query(`
       CREATE TABLE IF NOT EXISTS favorites (
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -89,12 +73,37 @@ const migrate = async () => {
     `)
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS listing_calendar_entries (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        listing_id UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+        created_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        guest_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        start_date DATE NOT NULL,
+        end_date DATE NOT NULL,
+        kind VARCHAR(20) NOT NULL CHECK (kind IN ('hold', 'booking', 'owner_block', 'ical')),
+        status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'confirmed', 'expired', 'cancelled')),
+        hold_expires_at TIMESTAMPTZ,
+        external_uid VARCHAR(255),
+        summary VARCHAR(500),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (end_date > start_date),
+        CHECK (
+          (kind = 'hold' AND hold_expires_at IS NOT NULL AND guest_id IS NOT NULL)
+          OR (kind <> 'hold' AND hold_expires_at IS NULL)
+        )
+      )
+    `)
+
+    await client.query(`
       CREATE INDEX IF NOT EXISTS idx_listings_landlord ON listings(landlord_id);
       CREATE INDEX IF NOT EXISTS idx_listings_district ON listings(district);
       CREATE INDEX IF NOT EXISTS idx_listings_price ON listings(price);
-      CREATE INDEX IF NOT EXISTS idx_reviews_landlord ON reviews(landlord_id);
       CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
       CREATE INDEX IF NOT EXISTS idx_messages_created ON messages(created_at);
+      CREATE INDEX IF NOT EXISTS idx_calendar_listing_dates ON listing_calendar_entries(listing_id, start_date, end_date);
+      CREATE INDEX IF NOT EXISTS idx_calendar_active_holds ON listing_calendar_entries(listing_id, hold_expires_at) WHERE kind = 'hold' AND status = 'active';
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_calendar_external_uid ON listing_calendar_entries(listing_id, external_uid) WHERE external_uid IS NOT NULL;
     `)
 
     await client.query('COMMIT')
