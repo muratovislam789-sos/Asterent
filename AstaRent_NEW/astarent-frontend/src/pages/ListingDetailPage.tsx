@@ -8,6 +8,7 @@ import { useListingsStore } from '@/store/listingsStore'
 import { useChatStore } from '@/store/chatStore'
 import { StarRating } from '@/components/ui/StarRating'
 import ReviewsSection from '@/components/ui/ReviewsSection'
+import ListingCalendar from '@/components/listings/ListingCalendar'
 
 const API_URL = 'http://localhost:5000'
 
@@ -168,6 +169,14 @@ export default function ListingDetailPage() {
             )}
           </div>
 
+          <ListingCalendar
+            listingId={listing.id}
+            isOwner={user?.id === listing.landlord?.id}
+            isAuthenticated={isAuthenticated}
+            userRole={user?.role}
+            onLogin={() => navigate('/login')}
+          />
+
           {/* Отзывы об арендодателе */}
           {listing.landlord?.id && (
             <ReviewsSection
@@ -231,12 +240,12 @@ export default function ListingDetailPage() {
             )}
             {listing.landlord?.phone && (
               <>
-                <a href={'tel:' + listing.landlord.phone} className="block mt-4 text-sm text-primary-600 font-medium hover:underline">
-                  {listing.landlord.phone}
-                </a>
-                <a target="_blank" rel="noreferrer" href={'https://wa.me/' + listing.landlord.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent('Здравствуйте! Пишу по объявлению: ' + listing.title)} className="btn-primary mt-3 w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700">
-                  Написать в WhatsApp
-                </a>
+              <a href={'tel:' + listing.landlord.phone} className="block mt-4 text-sm text-primary-600 font-medium hover:underline">
+                {listing.landlord.phone}
+              </a>
+              <a target="_blank" rel="noreferrer" href={'https://wa.me/' + listing.landlord.phone.replace(/\D/g, '') + '?text=' + encodeURIComponent('Здравствуйте! Пишу по объявлению: ' + listing.title)} className="btn-primary mt-3 w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700">
+                Написать в WhatsApp
+              </a>
               </>
             )}
           </div>
