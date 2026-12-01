@@ -16,6 +16,7 @@ import listingRoutes from './routes/listings'
 import chatRoutes from './routes/chats'
 import historyRoutes from './routes/history'
 import reviewRoutes from './routes/reviews'
+import calendarRoutes from './routes/calendar'
 
 const app = express()
 const httpServer = createServer(app)
@@ -32,6 +33,7 @@ app.use(express.urlencoded({ extended: true }))
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')))
 
 app.use('/api/auth', authRoutes)
+app.use('/api/listings/:id/calendar', calendarRoutes)
 app.use('/api/listings', listingRoutes)
 app.use('/api/chats', chatRoutes)
 app.use('/api/history', historyRoutes)
