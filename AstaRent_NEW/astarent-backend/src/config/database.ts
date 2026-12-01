@@ -12,7 +12,7 @@ const pool = process.env.DATABASE_URL
       port: Number(process.env.DB_PORT) || 5432,
       database: process.env.DB_NAME || 'astarent',
       user: process.env.DB_USER || 'postgres',
-      password: process.env.DB_PASSWORD || '123',
+      password: process.env.DB_PASSWORD,
       ssl: false,
     })
 
