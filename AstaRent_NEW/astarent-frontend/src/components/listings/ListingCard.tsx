@@ -64,7 +64,7 @@ export default function ListingCard({ listing, compact = false, index = 0 }: Lis
               <Heart className={`w-4 h-4 ${favorited ? 'fill-current' : ''}`} />
             </motion.button>
             <div className="absolute bottom-3 left-3 bg-white/95 backdrop-blur-sm text-gray-900 font-bold text-sm px-3 py-1.5 rounded-xl shadow-sm">
-              {listing.price.toLocaleString('ru-RU')} ₸/мес
+              {listing.price.toLocaleString('ru-RU')} ₸ / ночь
             </div>
           </div>
 
