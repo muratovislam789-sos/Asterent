@@ -1,4 +1,4 @@
-export type UserRole = 'tenant' | 'landlord'
+export type UserRole = 'tenant' | 'landlord' | 'moderator'
 
 export interface User {
   id: string
