@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  Home, Search, Heart, MessageCircle, User, Plus, LogOut, Menu, X, Bell
+  Home, Search, Heart, MessageCircle, User, Plus, LogOut, Menu, X, CalendarDays
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { useChatStore } from '@/store/chatStore';
@@ -45,6 +45,9 @@ const Header: React.FC = () => {
             </Link>
             {isAuthenticated && (
               <>
+                <Link to="/bookings" className={`text-sm transition-colors ${location.pathname.startsWith('/bookings') ? 'text-primary-600 font-semibold' : 'text-gray-600 hover:text-primary-600'}`}>
+                  Брони
+                </Link>
                 <Link to="/favorites" className={`text-sm transition-colors ${isActive('/favorites')}`}>
                   Избранное
                 </Link>
@@ -110,6 +113,7 @@ const Header: React.FC = () => {
             <MobileNavLink to="/listings" label="Объявления" icon={<Search className="w-4 h-4" />} onClick={() => setMobileMenuOpen(false)} />
             {isAuthenticated && (
               <>
+                <MobileNavLink to="/bookings" label="Мои брони" icon={<CalendarDays className="w-4 h-4" />} onClick={() => setMobileMenuOpen(false)} />
                 <MobileNavLink to="/favorites" label="Избранное" icon={<Heart className="w-4 h-4" />} onClick={() => setMobileMenuOpen(false)} />
                 <MobileNavLink
                   to="/chats"
