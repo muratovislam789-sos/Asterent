@@ -4,7 +4,6 @@ import { SlidersHorizontal, Search, X } from 'lucide-react'
 import { useListingsStore } from '@/store/listingsStore'
 import ListingCard from '@/components/listings/ListingCard'
 import ListingFilters from '@/components/listings/ListingFilters'
-import AstaMap from '@/components/AstaMap'
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Сначала новые' },
@@ -55,7 +54,6 @@ export default function ListingsPage() {
             </button>
           )}
         </form>
-
         <select
           value={filters.sortBy || 'newest'}
           onChange={e => setFilters({ sortBy: e.target.value as any })}
@@ -63,16 +61,10 @@ export default function ListingsPage() {
         >
           {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-
         <div className="flex rounded-xl border border-border bg-white p-1 shadow-sm">
-          <button type="button" onClick={() => setView('list')} className={`rounded-lg px-3 py-2 text-sm ${view === 'list' ? 'bg-primary-600 text-white' : 'text-gray-600'}`}>
-            Список
-          </button>
-          <button type="button" onClick={() => setView('map')} className={`rounded-lg px-3 py-2 text-sm ${view === 'map' ? 'bg-primary-600 text-white' : 'text-gray-600'}`}>
-            Карта
-          </button>
+          <button type="button" onClick={() => setView('list')} className={`rounded-lg px-3 py-2 text-sm ${view === 'list' ? 'bg-primary-600 text-white' : 'text-gray-600'}`}>Список</button>
+          <button type="button" onClick={() => setView('map')} className={`rounded-lg px-3 py-2 text-sm ${view === 'map' ? 'bg-primary-600 text-white' : 'text-gray-600'}`}>Карта</button>
         </div>
-
         <button onClick={() => setShowFilters(!showFilters)} className="md:hidden flex items-center gap-2 bg-white border border-border rounded-xl px-4 py-2.5 text-sm font-medium shadow-sm">
           <SlidersHorizontal className="w-4 h-4" />
           Фильтры
@@ -87,100 +79,28 @@ export default function ListingsPage() {
 
         {/* Listings grid */}
         <div className="flex-1">
-          <p className="text-sm text-text mb-4">
-            Найдено <span className="font-semibold text-gray-900">{total}</span> объявлений
-          </p>
-
+          <p className="text-sm text-text mb-4">Найдено <span className="font-semibold text-gray-900">{total}</span> объявлений</p>
           {isLoading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[...Array(9)].map((_, i) => (
-                <div key={i} className="card h-72 animate-pulse">
-                  <div className="h-48 bg-gray-200 rounded-t-2xl" />
-                  <div className="p-4 space-y-2">
-                    <div className="h-4 bg-gray-200 rounded w-3/4" />
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  </div>
-                </div>
-              ))}
+              {[...Array(9)].map((_, i) => (<div key={i} className="card h-72 animate-pulse"><div className="h-48 bg-gray-200 rounded-t-2xl" /><div className="p-4 space-y-2"><div className="h-4 bg-gray-200 rounded w-3/4" /><div className="h-3 bg-gray-200 rounded w-1/2" /></div></div>))}
             </div>
           ) : view === 'map' ? (
             <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_.8fr] gap-4">
-              <div className="relative">
-                <AstaMap listings={listings} selectedId={selectedListing} height="580px" />
-
-                {listings.length > 0 && !listings.some(l => Number.isFinite(l.latitude) && Number.isFinite(l.longitude)) && (
-                  <div className="absolute left-3 top-3 rounded-xl bg-white/95 p-3 text-sm text-gray-700 shadow">
-                    У этих объявлений пока нет координат. Откройте редактирование и отметьте жильё на карте.
-                  </div>
-                )}
-
-                {listings.length === 0 && (
-                  <div className="absolute left-1/2 top-1/2 w-[min(90%,360px)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white/95 p-5 text-center shadow">
-                    <p className="font-semibold text-gray-800">Объявлений пока нет</p>
-                    <p className="mt-1 text-sm text-gray-500">Сбросьте фильтры или добавьте первое объявление.</p>
-                    <button
-                      onClick={() => {
-                        setSearchInput('')
-                        setFilters({
-                          search: undefined,
-                          district: undefined,
-                          priceMin: undefined,
-                          priceMax: undefined,
-                          rooms: undefined,
-                        })
-                      }}
-                      className="mt-3 text-sm font-semibold text-primary-700"
-                    >
-                      Сбросить фильтры
-                    </button>
-                  </div>
-                )}
+              <div className="relative min-h-[520px] overflow-hidden rounded-2xl border border-border bg-[#e8efe9]" aria-label="Схематичная карта объявлений">
+                <div className="absolute inset-0 opacity-60" style={{ backgroundImage: 'linear-gradient(28deg, transparent 47%, #fff 48%, #fff 51%, transparent 52%), linear-gradient(110deg, transparent 44%, #fff 45%, #fff 48%, transparent 49%), linear-gradient(0deg, transparent 80%, #d3e2d8 81%)', backgroundSize: '170px 120px, 210px 160px, 100% 150px' }} />
+                <div className="absolute left-[15%] top-[12%] text-xs font-semibold uppercase tracking-widest text-emerald-900/50">Астана</div>
+                {listings.slice(0, 12).map((listing, index) => <button key={listing.id} type="button" onClick={() => setSelectedListing(listing.id)} style={{ left: `${15 + ((index * 29) % 72)}%`, top: `${18 + ((index * 37) % 68)}%` }} className={`absolute rounded-full px-3 py-1.5 text-xs font-bold shadow-md ring-2 ring-white ${selectedListing === listing.id ? 'z-10 bg-primary-700 text-white scale-110' : 'bg-white text-gray-800 hover:bg-primary-50'}`}>{listing.price.toLocaleString('ru-RU')} ₸</button>)}
+                {listings.length === 0 && <div className="absolute inset-0 flex items-center justify-center"><div className="rounded-xl bg-white/95 p-5 text-center shadow"><p className="font-semibold text-gray-800">Пока нет объявлений на карте</p><p className="mt-1 text-sm text-gray-500">Сбросьте фильтры или добавьте первое объявление.</p><button onClick={() => { setSearchInput(''); setFilters({ search: undefined, district: undefined, priceMin: undefined, priceMax: undefined, rooms: undefined }) }} className="mt-3 text-sm font-semibold text-primary-700">Сбросить фильтры</button></div></div>}
+                <div className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-3 py-2 text-xs text-gray-600">Схематичная карта. Для точных меток нужны координаты объявлений.</div>
               </div>
-
-              <div className="space-y-3">
-                {listings.slice(0, 8).map(listing => (
-                  <button
-                    key={listing.id}
-                    type="button"
-                    onClick={() => setSelectedListing(listing.id)}
-                    className={`w-full rounded-xl border bg-white p-3 text-left shadow-sm ${
-                      selectedListing === listing.id
-                        ? 'border-primary-500 ring-2 ring-primary-100'
-                        : 'border-border'
-                    }`}
-                  >
-                    <p className="font-semibold text-gray-900">{listing.title}</p>
-                    <p className="mt-1 text-sm text-text">{listing.district} район</p>
-                    <p className="mt-1 text-sm text-gray-600">
-                      Адрес: {listing.address || 'не указан'}
-                    </p>
-                    <p className="mt-1 font-bold text-primary-700">
-                      {listing.price.toLocaleString('ru-RU')} ₸ / мес.
-                    </p>
-                  </button>
-                ))}
-              </div>
+              <div className="space-y-3">{listings.slice(0, 6).map(listing => <button key={listing.id} type="button" onClick={() => setSelectedListing(listing.id)} className={`w-full rounded-xl border bg-white p-3 text-left shadow-sm ${selectedListing === listing.id ? 'border-primary-500 ring-2 ring-primary-100' : 'border-border'}`}><p className="font-semibold text-gray-900">{listing.title}</p><p className="mt-1 text-sm text-text">{listing.district} район</p><p className="mt-1 font-bold text-primary-700">{listing.price.toLocaleString('ru-RU')} ₸ / ночь</p></button>)}</div>
             </div>
           ) : listings.length === 0 ? (
             <div className="text-center py-20">
               <div className="text-5xl mb-4">🏠</div>
               <h3 className="text-lg font-semibold text-gray-700 mb-2">Объявления не найдены</h3>
               <p className="text-text text-sm mb-4">Измените параметры поиска или сбросьте фильтры.</p>
-              <button
-                onClick={() => {
-                  setSearchInput('')
-                  setFilters({
-                    search: undefined,
-                    district: undefined,
-                    priceMin: undefined,
-                    priceMax: undefined,
-                    rooms: undefined,
-                  })
-                }}
-                className="btn-primary"
-              >
-                Сбросить фильтры
-              </button>
+              <button onClick={() => { setSearchInput(''); setFilters({ search: undefined, district: undefined, priceMin: undefined, priceMax: undefined, rooms: undefined }) }} className="btn-primary">Сбросить фильтры</button>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
