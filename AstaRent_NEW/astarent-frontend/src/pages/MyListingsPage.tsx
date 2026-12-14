@@ -48,7 +48,7 @@ export default function MyListingsPage() {
                 <p className="font-semibold text-gray-900 truncate">{l.title}</p>
                 <p className="text-sm text-text mt-0.5">{l.district} район · {l.address}</p>
                 <div className="flex items-center gap-3 mt-1.5">
-                  <span className="text-primary-600 font-bold text-sm">{l.price.toLocaleString('ru-RU')} ₸/мес</span>
+                  <span className="text-primary-600 font-bold text-sm">{l.price.toLocaleString('ru-RU')} ₸/ночь</span>
                   <span className="flex items-center gap-1 text-xs text-text"><Eye className="w-3 h-3" />{l.viewsCount}</span>
                 </div>
               </div>
