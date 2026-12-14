@@ -17,6 +17,9 @@ import chatRoutes from './routes/chats'
 import historyRoutes from './routes/history'
 import reviewRoutes from './routes/reviews'
 import calendarRoutes from './routes/calendar'
+import bookingRoutes from './routes/bookings'
+import { bookingService } from './services/bookingService'
+import { calendarService } from './services/calendarService'
 
 const app = express()
 const httpServer = createServer(app)
@@ -34,6 +37,7 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')))
 
 app.use('/api/auth', authRoutes)
 app.use('/api/listings/:id/calendar', calendarRoutes)
+app.use('/api/bookings', bookingRoutes)
 app.use('/api/listings', listingRoutes)
 app.use('/api/chats', chatRoutes)
 app.use('/api/history', historyRoutes)
@@ -122,6 +126,16 @@ const start = async () => {
   try {
     await pool.query('SELECT 1')
     await connectRedis()
+    const timer = setInterval(() => {
+      bookingService.processTimers().catch(error => console.error('Booking timer error:', error))
+    }, 60_000)
+    timer.unref()
+    bookingService.processTimers().catch(error => console.error('Booking timer error:', error))
+    const calendarSyncTimer = setInterval(() => {
+      calendarService.syncAllICalendarFeeds().catch(error => console.error('iCal scheduled sync error:', error))
+    }, 30 * 60_000)
+    calendarSyncTimer.unref()
+    calendarService.syncAllICalendarFeeds().catch(error => console.error('iCal startup sync error:', error))
     httpServer.listen(PORT, () => {
       console.log(`AstaRent server running on port ${PORT}`)
     })
