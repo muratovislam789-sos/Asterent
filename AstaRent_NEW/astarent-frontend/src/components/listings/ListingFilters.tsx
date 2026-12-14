@@ -63,7 +63,7 @@ const ListingFilters: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
 
       {/* Price Range */}
       <div className="mb-5">
-        <p className="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">Цена, ₸/мес</p>
+        <p className="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">Цена, ₸/ночь</p>
         <div className="flex gap-2">
           <input
             type="number"
