@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Upload, X, Plus } from 'lucide-react'
 import { listingsApi } from '@/api'
-import AstaMap from '@/components/AstaMap'
 
 const DISTRICTS = ['Есиль', 'Алматы', 'Сарыарка', 'Байконур', 'Нура', 'Другой']
 const ROOM_TYPES = [{ v: 'studio', l: 'Студия' }, { v: '1', l: '1 комната' }, { v: '2', l: '2 комнаты' }, { v: '3', l: '3 комнаты' }, { v: '4+', l: '4+' }]
@@ -19,8 +18,8 @@ export default function CreateListingPage() {
   const [coverIndex, setCoverIndex] = useState(0)
   const [photoError, setPhotoError] = useState('')
   const [form, setForm] = useState({
-    title: '', description: '', price: '', district: 'Есиль', address: '',
-    rooms: 'studio', floor: '1', totalFloors: '9', area: '', latitude: '', longitude: '',
+    title: '', description: '', price: '', depositAmount: '0', district: 'Есиль', address: '',
+    rooms: 'studio', floor: '1', totalFloors: '9', area: '',
     amenities: { wifi: false, furniture: false, washer: false, fridge: false, ac: false, balcony: false, parking: false }
   })
 
@@ -28,7 +27,7 @@ export default function CreateListingPage() {
     if (isEdit && id) {
       listingsApi.getById(id).then(r => {
         const l = r.data.data
-        setForm({ title: l.title, description: l.description, price: String(l.price), district: l.district, address: l.address, rooms: l.rooms, floor: String(l.floor), totalFloors: String(l.totalFloors), area: String(l.area), latitude: l.latitude == null ? '' : String(l.latitude), longitude: l.longitude == null ? '' : String(l.longitude), amenities: l.amenities })
+        setForm({ title: l.title, description: l.description, price: String(l.price), depositAmount: String(l.depositAmount || 0), district: l.district, address: l.address, rooms: l.rooms, floor: String(l.floor), totalFloors: String(l.totalFloors), area: String(l.area), amenities: l.amenities })
         setPhotoPreviews(l.photos)
       })
     }
@@ -77,10 +76,6 @@ export default function CreateListingPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!form.latitude || !form.longitude) {
-      setError('Отметьте расположение жилья на карте перед публикацией.')
-      return
-    }
     setLoading(true)
     try {
       const fd = new FormData()
@@ -153,13 +148,18 @@ export default function CreateListingPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Цена (₸/мес) *</label>
-              <input type="number" value={form.price} onChange={setField('price')} required min="1" placeholder="150000" className="input-default" />
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Цена за ночь (₸) *</label>
+              <input type="number" value={form.price} onChange={setField('price')} required min="1" placeholder="25000" className="input-default" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Площадь (м²) *</label>
               <input type="number" value={form.area} onChange={setField('area')} required min="1" placeholder="60" className="input-default" />
             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Залог (₸)</label>
+            <input type="number" value={form.depositAmount} onChange={setField('depositAmount')} min="0" placeholder="0" className="input-default" />
+            <p className="mt-1 text-xs text-gray-500">Сумма залога отслеживается в брони; фактический перевод через сайт пока не подключён.</p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -178,16 +178,6 @@ export default function CreateListingPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Адрес *</label>
             <input type="text" value={form.address} onChange={setField('address')} required placeholder="ул. Сыганак, 10/3" className="input-default" />
-          </div>
-          <div>
-            <h3 className="mb-1 text-sm font-medium text-gray-700">Точка на карте *</h3>
-            <p className="mb-3 text-xs text-text">Нажмите на карту в месте дома. Метка появится в выдаче объявлений.</p>
-            <AstaMap
-              point={form.latitude && form.longitude ? { latitude: Number(form.latitude), longitude: Number(form.longitude) } : null}
-              onPick={(latitude, longitude) => setForm(f => ({ ...f, latitude: String(latitude), longitude: String(longitude) }))}
-              height="320px"
-            />
-            {form.latitude && form.longitude && <p className="mt-2 text-xs text-success">Координаты выбраны: {Number(form.latitude).toFixed(5)}, {Number(form.longitude).toFixed(5)}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
