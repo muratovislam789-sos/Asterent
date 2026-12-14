@@ -1,4 +1,6 @@
 import { createHash } from 'crypto'
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { PoolClient } from 'pg'
 import pool from '../config/database'
 
@@ -53,6 +55,52 @@ const validateRange = (startValue: unknown, endValue: unknown) => {
   const endDate = validateDate(endValue, 'дата выезда')
   if (endDate <= startDate) throw new CalendarError('Дата выезда должна быть позже даты заезда', 400)
   return { startDate, endDate }
+}
+
+const isPublicIp = (address: string) => {
+  if (isIP(address) === 4) {
+    const octets = address.split('.').map(Number)
+    const [a, b] = octets
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false
+    if (a === 100 && b >= 64 && b <= 127) return false
+    if (a === 169 && b === 254) return false
+    if (a === 172 && b >= 16 && b <= 31) return false
+    if (a === 192 && (b === 168 || b === 0)) return false
+    if (a === 198 && (b === 18 || b === 19 || b === 51)) return false
+    if (a === 203 && b === 0) return false
+    return true
+  }
+  if (isIP(address) === 6) {
+    const normalized = address.toLowerCase()
+    return normalized !== '::' && normalized !== '::1'
+      && !normalized.startsWith('fc') && !normalized.startsWith('fd')
+      && !normalized.startsWith('fe8') && !normalized.startsWith('fe9')
+      && !normalized.startsWith('fea') && !normalized.startsWith('feb')
+      && !normalized.startsWith('ff') && !normalized.startsWith('::ffff:127.')
+      && !normalized.startsWith('::ffff:10.') && !normalized.startsWith('::ffff:192.168.')
+  }
+  return false
+}
+
+const validateCalendarFeedUrl = async (value: unknown) => {
+  if (typeof value !== 'string' || value.length > 2048) throw new CalendarError('Укажите ссылку на внешний календарь (до 2048 символов)', 400)
+  let url: URL
+  try { url = new URL(value.trim()) } catch { throw new CalendarError('Ссылка календаря заполнена неверно', 400) }
+  const host = url.hostname.toLowerCase()
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')
+    || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new CalendarError('Для синхронизации нужна публичная HTTPS-ссылка без логина и пароля', 400)
+  }
+  try {
+    const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true, verbatim: true })
+    if (!addresses.length || addresses.some(item => !isPublicIp(item.address))) {
+      throw new CalendarError('Ссылка должна вести на публичный сервер', 400)
+    }
+  } catch (error) {
+    if (error instanceof CalendarError) throw error
+    throw new CalendarError('Не удалось проверить адрес календаря', 400)
+  }
+  return url.toString()
 }
 
 const withListingLock = async <T>(listingId: string, task: (client: PoolClient) => Promise<T>): Promise<T> => {
@@ -250,7 +298,7 @@ export const calendarService = {
     })
   },
 
-  async importICalendar(listingId: string, userId: string, content: unknown) {
+  async importICalendar(listingId: string, userId: string, content: unknown, uidPrefix = '') {
     validateUuid(listingId, 'ID объявления')
     const ics = typeof content === 'string'
       ? content
@@ -259,7 +307,7 @@ export const calendarService = {
         : ''
     if (!ics.trim()) throw new CalendarError('Пришлите содержимое файла .ics', 400)
     if (Buffer.byteLength(ics, 'utf8') > 1024 * 1024) throw new CalendarError('Размер файла .ics не должен превышать 1 МБ', 413)
-    const events = parseICalendar(ics)
+    const events = parseICalendar(ics, uidPrefix)
     return withListingLock(listingId, async client => {
       await requireListingOwner(client, listingId, userId)
       await expireOldHolds(client, listingId)
@@ -312,6 +360,91 @@ export const calendarService = {
       }
       return { imported, cancelled }
     })
+  },
+
+  async listICalendarFeeds(listingId: string, userId: string) {
+    validateUuid(listingId, 'ID объявления')
+    const { rows: listings } = await pool.query('SELECT landlord_id FROM listings WHERE id = $1', [listingId])
+    if (!listings[0]) throw new CalendarError('Объявление не найдено', 404)
+    if (listings[0].landlord_id !== userId) throw new CalendarError('Управлять синхронизацией может только владелец объявления', 403)
+    const { rows } = await pool.query(
+      `SELECT id, feed_url, enabled, last_synced_at, last_error, created_at
+       FROM listing_calendar_feeds WHERE listing_id = $1 AND owner_id = $2 ORDER BY created_at DESC`,
+      [listingId, userId]
+    )
+    return rows
+  },
+
+  async addICalendarFeed(listingId: string, userId: string, urlValue: unknown) {
+    validateUuid(listingId, 'ID объявления')
+    const feedUrl = await validateCalendarFeedUrl(urlValue)
+    const { rows: listings } = await pool.query('SELECT landlord_id FROM listings WHERE id = $1', [listingId])
+    if (!listings[0]) throw new CalendarError('Объявление не найдено', 404)
+    if (listings[0].landlord_id !== userId) throw new CalendarError('Управлять синхронизацией может только владелец объявления', 403)
+    const { rows } = await pool.query(
+      `INSERT INTO listing_calendar_feeds (listing_id, owner_id, feed_url)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (listing_id, feed_url) DO UPDATE SET enabled = TRUE, last_error = NULL, updated_at = NOW()
+       RETURNING id, feed_url, enabled, last_synced_at, last_error, created_at`,
+      [listingId, userId, feedUrl]
+    )
+    try { await this.syncICalendarFeed(rows[0].id) } catch (error) { console.error('iCal feed initial sync failed:', error) }
+    const { rows: refreshed } = await pool.query(
+      `SELECT id, feed_url, enabled, last_synced_at, last_error, created_at FROM listing_calendar_feeds WHERE id = $1`,
+      [rows[0].id]
+    )
+    return refreshed[0]
+  },
+
+  async removeICalendarFeed(listingId: string, feedId: string, userId: string) {
+    validateUuid(listingId, 'ID объявления')
+    validateUuid(feedId, 'ID календаря')
+    const { rows: listings } = await pool.query('SELECT landlord_id FROM listings WHERE id = $1', [listingId])
+    if (!listings[0]) throw new CalendarError('Объявление не найдено', 404)
+    if (listings[0].landlord_id !== userId) throw new CalendarError('Управлять синхронизацией может только владелец объявления', 403)
+    const { rowCount } = await pool.query(
+      'DELETE FROM listing_calendar_feeds WHERE id = $1 AND listing_id = $2 AND owner_id = $3',
+      [feedId, listingId, userId]
+    )
+    if (!rowCount) throw new CalendarError('Внешний календарь не найден', 404)
+    await pool.query(
+      `UPDATE listing_calendar_entries SET status = 'cancelled', updated_at = NOW()
+       WHERE listing_id = $1 AND external_uid LIKE $2 AND kind = 'ical'`,
+      [listingId, `feed:${feedId}:%`]
+    )
+    return { id: feedId, deleted: true }
+  },
+
+  async syncICalendarFeed(feedId: string) {
+    validateUuid(feedId, 'ID календаря')
+    const { rows } = await pool.query(
+      'SELECT id, listing_id, owner_id, feed_url FROM listing_calendar_feeds WHERE id = $1 AND enabled = TRUE',
+      [feedId]
+    )
+    if (!rows[0]) throw new CalendarError('Внешний календарь не найден или отключён', 404)
+    const feed = rows[0]
+    try {
+      const safeUrl = await validateCalendarFeedUrl(feed.feed_url)
+      const response = await fetch(safeUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { Accept: 'text/calendar,text/plain;q=0.9,*/*;q=0.1' } })
+      if (!response.ok) throw new CalendarError(`Сайт календаря ответил с кодом ${response.status}`, 502)
+      const content = await response.text()
+      if (Buffer.byteLength(content, 'utf8') > 1024 * 1024) throw new CalendarError('Файл календаря больше 1 МБ', 413)
+      const result = await this.importICalendar(feed.listing_id, feed.owner_id, content, `feed:${feed.id}:`)
+      await pool.query('UPDATE listing_calendar_feeds SET last_synced_at = NOW(), last_error = NULL, updated_at = NOW() WHERE id = $1', [feedId])
+      return result
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Ошибка синхронизации'
+      await pool.query('UPDATE listing_calendar_feeds SET last_error = $2, updated_at = NOW() WHERE id = $1', [feedId, message.slice(0, 1000)])
+      throw error
+    }
+  },
+
+  async syncAllICalendarFeeds() {
+    const { rows } = await pool.query('SELECT id FROM listing_calendar_feeds WHERE enabled = TRUE ORDER BY updated_at ASC LIMIT 200')
+    for (const feed of rows) {
+      try { await this.syncICalendarFeed(feed.id) }
+      catch (error) { console.error(`iCal sync failed for feed ${feed.id}:`, error) }
+    }
   },
 
   async exportICalendar(listingId: string) {
@@ -395,7 +528,7 @@ const addOneDay = (dateValue: string) => {
   return date.toISOString().slice(0, 10)
 }
 
-const parseICalendar = (ics: string): ICalEvent[] => {
+const parseICalendar = (ics: string, uidPrefix = ''): ICalEvent[] => {
   const unfolded = ics.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)
   const eventLines: string[][] = []
   let current: string[] | null = null
@@ -431,7 +564,7 @@ const parseICalendar = (ics: string): ICalEvent[] => {
     const statusLine = property('STATUS')
     const summary = (summaryLine ? unescapeICalText(valueOf(summaryLine)) : 'Занято').trim().slice(0, 500) || 'Занято'
     const rawUid = uidLine ? unescapeICalText(valueOf(uidLine)).trim() : ''
-    const uid = (rawUid || createHash('sha256').update(`${start.date}|${endDate}|${summary}`).digest('hex') + '@astarent-import').slice(0, 255)
+    const uid = `${uidPrefix}${rawUid || createHash('sha256').update(`${start.date}|${endDate}|${summary}`).digest('hex') + '@astarent-import'}`.slice(0, 255)
     if (/[\r\n]/.test(uid)) throw new CalendarError('В файле .ics найден некорректный UID', 400)
     return {
       uid,
