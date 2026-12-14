@@ -1,6 +1,6 @@
 // ─── Auth & User ─────────────────────────────────────────────────────────────
 
-export type UserRole = 'tenant' | 'landlord';
+export type UserRole = 'tenant' | 'landlord' | 'moderator';
 
 export interface User {
   id: string;
@@ -60,6 +60,7 @@ export interface Listing {
   title: string;
   description: string;
   price: number;
+  depositAmount: number;
   district: District;
   address: string;
   rooms: RoomType;
@@ -121,6 +122,31 @@ export interface CreateListingDto {
   totalFloors: number;
   area: number;
   amenities: Amenities;
+  depositAmount?: number;
+}
+
+export type BookingStatus = 'pending' | 'held' | 'active' | 'checked_out' | 'completed' | 'cancelled' | 'disputed';
+
+export interface Booking {
+  id: string;
+  listing_id: string;
+  tenant_id: string;
+  landlord_id: string;
+  start_date: string;
+  end_date: string;
+  total_price: number;
+  status: BookingStatus;
+  deposit_amount: number;
+  deposit_status: 'not_required' | 'held' | 'returned' | 'retained';
+  hold_expires_at?: string | null;
+  deposit_return_due_at?: string | null;
+  dispute_reason?: string | null;
+  listing: { id: string; title: string; address: string; photos: string[] };
+  tenant: { id: string; name: string };
+  landlord: { id: string; name: string };
+  events: Array<{ id: string; event_type: string; from_status: string | null; to_status: string | null; actor_name?: string; details: Record<string, unknown>; created_at: string }>;
+  acts: Array<{ id: string; act_type: 'checkin' | 'checkout'; submitted_by: string; submitted_by_name: string; rooms: Array<{ roomName: string; condition: string; notes: string; photos: string[] }>; created_at: string }>;
+  reviews: Array<{ id: string; author_id: string; target_id: string; rating: number; comment: string; is_published: boolean }>;
 }
 
 // ─── Reviews ──────────────────────────────────────────────────────────────────
