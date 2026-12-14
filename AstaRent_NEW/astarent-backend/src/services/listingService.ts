@@ -28,6 +28,9 @@ export const listingService = {
     if (!dto.title || !dto.price || !dto.district || !dto.address || !dto.area) {
       throw new AppError('Заполните все обязательные поля')
     }
+    if (Number(dto.depositAmount || 0) < 0 || !Number.isFinite(Number(dto.depositAmount || 0))) {
+      throw new AppError('Залог должен быть неотрицательным числом')
+    }
     return listingRepository.create(landlordId, dto, photos)
   },
 
@@ -38,6 +41,9 @@ export const listingService = {
     }
     if (existing.landlord.id !== userId) {
       throw new AppError('Нет прав на редактирование', 403)
+    }
+    if (dto.depositAmount !== undefined && (Number(dto.depositAmount) < 0 || !Number.isFinite(Number(dto.depositAmount)))) {
+      throw new AppError('Залог должен быть неотрицательным числом')
     }
     return listingRepository.update(listingId, dto, newPhotos)
   },
