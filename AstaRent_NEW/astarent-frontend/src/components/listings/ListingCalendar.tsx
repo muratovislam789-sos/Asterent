@@ -1,6 +1,7 @@
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, Loader2, LockKeyhole, Timer, Trash2, Upload } from 'lucide-react'
-import { calendarApi } from '@/api'
+import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, Loader2, LockKeyhole, RefreshCw, Timer, Trash2, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { bookingsApi, calendarApi } from '@/api'
 import { CalendarEntry } from '@/types'
 
 type ListingCalendarProps = {
@@ -12,6 +13,7 @@ type ListingCalendarProps = {
 }
 
 type SavedHold = { id: string; startDate: string; endDate: string; expiresAt: string }
+type SavedFeed = { id: string; feed_url: string; last_synced_at?: string | null; last_error?: string | null }
 
 const pad = (value: number) => String(value).padStart(2, '0')
 const dateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
@@ -36,6 +38,8 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
   const [rangeStart, setRangeStart] = useState<string | null>(null)
   const [rangeEnd, setRangeEnd] = useState<string | null>(null)
   const [hold, setHold] = useState<SavedHold | null>(null)
+  const [feeds, setFeeds] = useState<SavedFeed[]>([])
+  const [feedUrl, setFeedUrl] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -50,12 +54,16 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
     try {
       const response = await calendarApi.get(listingId, from, to)
       setEntries(response.data.data || [])
+      if (isOwner) {
+        const feedResponse = await calendarApi.getFeeds(listingId)
+        setFeeds(feedResponse.data.data || [])
+      }
     } catch {
       setError('Не удалось загрузить календарь. Попробуйте обновить страницу.')
     } finally {
       setLoading(false)
     }
-  }, [listingId, from, to])
+  }, [listingId, from, to, isOwner])
 
   useEffect(() => {
     setError('')
@@ -142,33 +150,21 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
     setError('')
     setMessage('')
     try {
-      const response = await calendarApi.hold(listingId, rangeStart, rangeEnd)
-      const data = response.data.data as SavedHold
+      const response = await bookingsApi.create(listingId, rangeStart, rangeEnd)
+      const raw = response.data.data
+      const data: SavedHold = {
+        id: raw.id,
+        startDate: raw.start_date,
+        endDate: raw.end_date,
+        expiresAt: raw.hold_expires_at,
+      }
       setHold(data)
       sessionStorage.setItem(holdKey(listingId), JSON.stringify(data))
       clearSelection()
-      setMessage('Даты удерживаются 15 минут. Подтвердите бронь до окончания таймера.')
+      setMessage('Запрос отправлен хозяину. Даты удерживаются 15 минут, отслеживать бронь можно в разделе «Брони».')
       await refresh()
     } catch (requestError: any) {
       setError(requestError.response?.data?.error || 'Не удалось удержать эти даты.')
-      await refresh()
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const confirmHold = async () => {
-    if (!hold) return
-    setSaving(true)
-    setError('')
-    try {
-      await calendarApi.confirm(listingId, hold.id)
-      sessionStorage.removeItem(holdKey(listingId))
-      setHold(null)
-      setMessage('Бронь подтверждена. Даты отмечены занятыми.')
-      await refresh()
-    } catch (requestError: any) {
-      setError(requestError.response?.data?.error || 'Не удалось подтвердить бронь.')
       await refresh()
     } finally {
       setSaving(false)
@@ -249,6 +245,33 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
     }
   }
 
+  const addFeed = async (event: FormEvent) => {
+    event.preventDefault()
+    setSaving(true); setError(''); setMessage('')
+    try {
+      const response = await calendarApi.addFeed(listingId, feedUrl)
+      const feed = response.data.data as SavedFeed
+      setFeedUrl('')
+      setMessage(feed.last_error ? `Ссылка сохранена, но первая синхронизация не прошла: ${feed.last_error}` : 'Ссылка сохранена, календарь синхронизирован.')
+      await refresh()
+    } catch (requestError: any) { setError(requestError.response?.data?.error || 'Не удалось сохранить ссылку.') }
+    finally { setSaving(false) }
+  }
+
+  const syncFeed = async (feedId: string) => {
+    setSaving(true); setError(''); setMessage('')
+    try { await calendarApi.syncFeed(listingId, feedId); setMessage('Внешний календарь обновлён.'); await refresh() }
+    catch (requestError: any) { setError(requestError.response?.data?.error || 'Синхронизация не удалась.'); await refresh() }
+    finally { setSaving(false) }
+  }
+
+  const deleteFeed = async (feedId: string) => {
+    setSaving(true); setError('')
+    try { await calendarApi.deleteFeed(listingId, feedId); setMessage('Ссылка удалена, импортированные даты освобождены.'); await refresh() }
+    catch (requestError: any) { setError(requestError.response?.data?.error || 'Не удалось удалить ссылку.') }
+    finally { setSaving(false) }
+  }
+
   return (
     <section className="card p-5 sm:p-6" aria-labelledby="listing-calendar-heading">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
@@ -270,6 +293,19 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
           </div>
         )}
       </div>
+
+      {isOwner && <div className="mb-5 rounded-xl border border-border bg-gray-50 p-4">
+        <h3 className="font-semibold text-gray-900">Автоматический импорт календаря</h3>
+        <p className="mt-1 text-xs text-gray-600">Добавьте HTTPS-ссылку на внешний .ics. AstaRent синхронизирует её при добавлении и затем каждые 30 минут.</p>
+        <form onSubmit={addFeed} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input type="url" value={feedUrl} onChange={event => setFeedUrl(event.target.value)} required placeholder="https://…/calendar.ics" className="input-default flex-1" />
+          <button type="submit" disabled={saving} className="btn-primary">Добавить ссылку</button>
+        </form>
+        {feeds.length > 0 && <ul className="mt-3 space-y-2">{feeds.map(feed => <li key={feed.id} className="flex flex-col gap-2 rounded-lg bg-white p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <span className="min-w-0 break-all">{feed.feed_url}<br /><span className={feed.last_error ? 'text-red-700' : 'text-gray-500'}>{feed.last_error || (feed.last_synced_at ? `Последняя синхронизация: ${new Date(feed.last_synced_at).toLocaleString('ru-RU')}` : 'Ожидает первой синхронизации')}</span></span>
+          <span className="flex shrink-0 gap-2"><button type="button" onClick={() => syncFeed(feed.id)} disabled={saving} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1"><RefreshCw className="h-3.5 w-3.5" />Обновить</button><button type="button" onClick={() => deleteFeed(feed.id)} disabled={saving} className="rounded-lg border border-red-200 px-2 py-1 text-red-700">Удалить</button></span>
+        </li>)}</ul>}
+      </div>}
 
       <div className="flex items-center justify-between border-y border-border py-3 mb-3">
         <button type="button" aria-label="Предыдущий месяц" onClick={() => { setMonth(value => new Date(value.getFullYear(), value.getMonth() - 1, 1)); clearSelection() }} className="rounded-lg p-2 hover:bg-gray-100">
@@ -329,9 +365,9 @@ export default function ListingCalendar({ listingId, isOwner, isAuthenticated, u
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
           <p className="flex items-center gap-2 font-medium text-amber-900"><Timer className="w-4 h-4" /> Даты удерживаются ещё {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}</p>
           <p className="mt-1 text-sm text-amber-800">{displayDate(hold.startDate)} — {displayDate(hold.endDate)} (день выезда не включён)</p>
-          <button type="button" onClick={confirmHold} disabled={saving || secondsLeft === 0} className="btn-primary mt-3 inline-flex items-center gap-2 disabled:opacity-50">
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Подтвердить бронь
-          </button>
+          <Link to="/bookings" className="btn-primary mt-3 inline-flex items-center gap-2">
+            <Check className="w-4 h-4" /> Открыть мои брони
+          </Link>
         </div>
       )}
 
