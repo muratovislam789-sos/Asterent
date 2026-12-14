@@ -97,10 +97,6 @@ export const reviewsApi = {
 export const calendarApi = {
   get: (listingId: string, from: string, to: string) =>
     api.get(`/listings/${listingId}/calendar`, { params: { from, to } }),
-  hold: (listingId: string, startDate: string, endDate: string) =>
-    api.post(`/listings/${listingId}/calendar/holds`, { startDate, endDate }),
-  confirm: (listingId: string, holdId: string) =>
-    api.post(`/listings/${listingId}/calendar/holds/${holdId}/confirm`),
   block: (listingId: string, startDate: string, endDate: string) =>
     api.post(`/listings/${listingId}/calendar/blocks`, { startDate, endDate }),
   deleteBlock: (listingId: string, entryId: string) =>
@@ -109,6 +105,29 @@ export const calendarApi = {
     api.post(`/listings/${listingId}/calendar/import`, ics, { headers: { 'Content-Type': 'text/calendar' } }),
   exportIcs: (listingId: string) =>
     api.get(`/listings/${listingId}/calendar/export.ics`, { responseType: 'blob' }),
+  getFeeds: (listingId: string) => api.get(`/listings/${listingId}/calendar/feeds`),
+  addFeed: (listingId: string, url: string) => api.post(`/listings/${listingId}/calendar/feeds`, { url }),
+  syncFeed: (listingId: string, feedId: string) => api.post(`/listings/${listingId}/calendar/feeds/${feedId}/sync`),
+  deleteFeed: (listingId: string, feedId: string) => api.delete(`/listings/${listingId}/calendar/feeds/${feedId}`),
+};
+
+export const bookingsApi = {
+  getAll: () => api.get('/bookings'),
+  getById: (id: string) => api.get(`/bookings/${id}`),
+  create: (listingId: string, startDate: string, endDate: string) =>
+    api.post('/bookings', { listingId, startDate, endDate }),
+  accept: (id: string) => api.post(`/bookings/${id}/accept`),
+  cancel: (id: string, reason = '') => api.post(`/bookings/${id}/cancel`, { reason }),
+  submitAct: (id: string, type: 'checkin' | 'checkout', rooms: Array<{ name: string; condition: string; notes?: string; photoIndexes: number[] }>, photos: File[]) => {
+    const body = new FormData();
+    body.append('rooms', JSON.stringify(rooms));
+    photos.forEach(photo => body.append('photos', photo));
+    return api.post(`/bookings/${id}/acts/${type}`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  dispute: (id: string, reason: string) => api.post(`/bookings/${id}/dispute`, { reason }),
+  resolve: (id: string, resolution: 'return_deposit' | 'retain_deposit', note: string) =>
+    api.post(`/bookings/${id}/resolve`, { resolution, note }),
+  review: (id: string, rating: number, comment: string) => api.post(`/bookings/${id}/reviews`, { rating, comment }),
 };
 
 export default api;
