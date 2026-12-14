@@ -1,7 +1,7 @@
 import { Request, Response, Router } from 'express'
 import express from 'express'
 import { authenticate, optionalAuthenticate, requireRole, AuthRequest } from '../middleware/auth'
-import { calendarService, validateUuid } from '../services/calendarService'
+import { CalendarError, calendarService, validateUuid } from '../services/calendarService'
 import { sendSuccess } from '../utils/response'
 
 const router = Router({ mergeParams: true })
@@ -22,16 +22,6 @@ router.get('/', optionalAuthenticate, handle(async (req, res) => {
     (req as AuthRequest).userRole
   )
   sendSuccess(res, calendar)
-}))
-
-router.post('/holds', authenticate, requireRole('tenant'), handle(async (req, res) => {
-  const hold = await calendarService.createHold(req.params.id, currentUserId(req), req.body?.startDate, req.body?.endDate)
-  sendSuccess(res, hold, 201)
-}))
-
-router.post('/holds/:holdId/confirm', authenticate, requireRole('tenant'), handle(async (req, res) => {
-  const booking = await calendarService.confirmHold(req.params.id, req.params.holdId, currentUserId(req))
-  sendSuccess(res, booking, 201, 'Даты забронированы')
 }))
 
 router.post('/blocks', authenticate, requireRole('landlord'), handle(async (req, res) => {
@@ -55,6 +45,25 @@ router.post(
     sendSuccess(res, result, 201, 'Календарь импортирован')
   })
 )
+
+router.get('/feeds', authenticate, requireRole('landlord'), handle(async (req, res) => {
+  sendSuccess(res, await calendarService.listICalendarFeeds(req.params.id, currentUserId(req)))
+}))
+
+router.post('/feeds', authenticate, requireRole('landlord'), handle(async (req, res) => {
+  sendSuccess(res, await calendarService.addICalendarFeed(req.params.id, currentUserId(req), req.body?.url), 201,
+    'Ссылка сохранена. Синхронизация будет повторяться каждые 30 минут.')
+}))
+
+router.post('/feeds/:feedId/sync', authenticate, requireRole('landlord'), handle(async (req, res) => {
+  const feeds = await calendarService.listICalendarFeeds(req.params.id, currentUserId(req))
+  if (!feeds.some((feed: any) => feed.id === req.params.feedId)) throw new CalendarError('Внешний календарь не найден', 404)
+  sendSuccess(res, await calendarService.syncICalendarFeed(req.params.feedId), 200, 'Календарь синхронизирован')
+}))
+
+router.delete('/feeds/:feedId', authenticate, requireRole('landlord'), handle(async (req, res) => {
+  sendSuccess(res, await calendarService.removeICalendarFeed(req.params.id, req.params.feedId, currentUserId(req)))
+}))
 
 router.get('/export.ics', handle(async (req, res) => {
   validateUuid(req.params.id, 'ID объявления')
