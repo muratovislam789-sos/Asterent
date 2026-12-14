@@ -129,7 +129,7 @@ export default function ListingDetailPage() {
               <h1 className="text-xl font-bold text-gray-900">{roomLabel}, {listing.area} м²</h1>
               <div className="text-right">
                 <p className="text-2xl font-bold text-primary-600">{listing.price.toLocaleString('ru-RU')} ₸</p>
-                <p className="text-xs text-text">в месяц</p>
+                <p className="text-xs text-text">за ночь</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-sm text-text mb-4">
@@ -192,7 +192,7 @@ export default function ListingDetailPage() {
         <div className="space-y-4">
           <div className="card p-5 sticky top-20">
             <p className="text-2xl font-bold text-primary-600 mb-0.5">{listing.price.toLocaleString('ru-RU')} ₸</p>
-            <p className="text-xs text-text mb-5">в месяц</p>
+            <p className="text-xs text-text mb-5">за ночь</p>
             {user?.id !== listing.landlord?.id && (
               <button onClick={handleContact} disabled={contacting} className="btn-primary w-full flex items-center justify-center gap-2 mb-3">
                 <MessageCircle className="w-4 h-4" />
